@@ -99,6 +99,7 @@ def get_list(
         url,
         timeout=config.request_timeout_seconds,
     )
+    res.raise_for_status()
     resources = format_response(res.json(), data_format)
     return resources
 
@@ -129,7 +130,9 @@ def delete_asset(
         headers=get_token().headers,
         timeout=config.request_timeout_seconds,
     )
-    if res.status_code == HTTPStatus.NOT_FOUND and "not found" in res.json().get("detail"):
+    if res.status_code == HTTPStatus.NOT_FOUND and "not found" in res.json().get(
+        "detail"
+    ):
         raise KeyError(f"No {asset_type} with identifier {identifier!r} found.")
     return res
 
@@ -176,7 +179,9 @@ def put_asset(
         json=metadata,
         timeout=config.request_timeout_seconds,
     )
-    if res.status_code == HTTPStatus.NOT_FOUND and "not found" in res.json().get("detail"):
+    if res.status_code == HTTPStatus.NOT_FOUND and "not found" in res.json().get(
+        "detail"
+    ):
         raise KeyError(f"No {asset_type} with identifier {identifier!r} found.")
     return res
 
@@ -216,7 +221,9 @@ def patch_asset(
     """
     url = url_to_get_asset(asset_type, identifier, version)
 
-    asset = get_asset(identifier, asset_type=asset_type, version=version, data_format="json")
+    asset = get_asset(
+        identifier, asset_type=asset_type, version=version, data_format="json"
+    )
     del asset["aiod_entry"]
     for attribute, value in metadata.items():
         asset[attribute] = value
@@ -227,7 +234,9 @@ def patch_asset(
         json=asset,
         timeout=config.request_timeout_seconds,
     )
-    if res.status_code == HTTPStatus.NOT_FOUND and "not found" in res.json().get("detail"):
+    if res.status_code == HTTPStatus.NOT_FOUND and "not found" in res.json().get(
+        "detail"
+    ):
         raise KeyError(f"No {asset_type} with identifier {identifier!r} found.")
     return res
 
@@ -268,7 +277,9 @@ def post_asset(
     return res
 
 
-def counts(*, asset_type: str, version: str | None = None, per_platform: bool = False) -> int | dict[str, int]:
+def counts(
+    *, asset_type: str, version: str | None = None, per_platform: bool = False
+) -> int | dict[str, int]:
     """Retrieve the number of ASSET_TYPE assets in the metadata catalogue.
 
     All parameters must be specified by name.
@@ -290,6 +301,7 @@ def counts(*, asset_type: str, version: str | None = None, per_platform: bool = 
     """
     url = url_to_resource_counts(version, per_platform, asset_type)
     res = requests.get(url, timeout=config.request_timeout_seconds)
+    res.raise_for_status()
     return res.json()
 
 
@@ -330,7 +342,9 @@ def get_asset(
         headers=_get_auth_headers(required=False),
         timeout=config.request_timeout_seconds,
     )
-    if res.status_code == HTTPStatus.NOT_FOUND and "not found" in res.json().get("detail"):
+    if res.status_code == HTTPStatus.NOT_FOUND and "not found" in res.json().get(
+        "detail"
+    ):
         raise KeyError(f"No {asset_type} with identifier {identifier!r} found.")
     resources = format_response(res.json(), data_format)
     return resources
@@ -365,10 +379,16 @@ def get_asset_from_platform(
     :
         The retrieved metadata for the specified ASSET_TYPE.
     """
-    url = url_to_get_asset_from_platform(asset_type, platform, platform_identifier, version)
+    url = url_to_get_asset_from_platform(
+        asset_type, platform, platform_identifier, version
+    )
     res = requests.get(url, timeout=config.request_timeout_seconds)
-    if res.status_code == HTTPStatus.NOT_FOUND and "not found" in res.json().get("detail"):
-        raise KeyError(f"No {asset_type} with of {platform!r} with identifier {platform_identifier!r} found.")
+    if res.status_code == HTTPStatus.NOT_FOUND and "not found" in res.json().get(
+        "detail"
+    ):
+        raise KeyError(
+            f"No {asset_type} with of {platform!r} with identifier {platform_identifier!r} found."
+        )
     resources = format_response(res.json(), data_format)
     return resources
 
@@ -403,6 +423,7 @@ def get_content(
         url,
         timeout=config.request_timeout_seconds,
     )
+    res.raise_for_status()
     distribution = res.content
     return distribution
 
@@ -413,7 +434,9 @@ def search(
     platforms: list[str] | None = None,
     offset: int = 0,
     limit: int = 10,
-    search_field: (None | Literal["name", "issn", "description_html", "description_plain"]) = None,
+    search_field: (
+        None | Literal["name", "issn", "description_html", "description_plain"]
+    ) = None,
     get_all: bool = True,
     version: str | None = None,
     data_format: Literal["pandas", "json"] = "pandas",
@@ -464,6 +487,7 @@ def search(
         url,
         timeout=config.request_timeout_seconds,
     )
+    res.raise_for_status()
     resources = format_response(res.json()["resources"], data_format)
     return resources
 
@@ -494,7 +518,9 @@ async def get_assets_async(
     :
         The retrieved metadata for the specified ASSET_TYPE.
     """
-    urls = [url_to_get_asset(asset_type, identifier, version) for identifier in identifiers]
+    urls = [
+        url_to_get_asset(asset_type, identifier, version) for identifier in identifiers
+    ]
     response_data = await _fetch_resources(urls)
     resources = format_response(response_data, data_format)
     return resources
@@ -533,16 +559,23 @@ async def get_list_async(
         Batch size must be larger than 0.
     """
     if batch_size <= 0:
-        raise ValueError("batch_size must be larger than 0, otherwise you can use the synchronous get_list function!")
+        raise ValueError(
+            "batch_size must be larger than 0, otherwise you can use the synchronous get_list function!"
+        )
 
     offsets = range(offset, offset + limit, batch_size)
     last_batch_size = (limit % batch_size) or batch_size
     batch_sizes = [batch_size] * (len(offsets) - 1) + [last_batch_size]
 
-    urls = [url_to_get_list(asset_type, offset, limit, version) for offset, limit in zip(offsets, batch_sizes, strict=False)]
+    urls = [
+        url_to_get_list(asset_type, offset, limit, version)
+        for offset, limit in zip(offsets, batch_sizes, strict=False)
+    ]
 
     response_data = await _fetch_resources(urls)
-    flattened_response_data = [response for batch in response_data for response in batch]
+    flattened_response_data = [
+        response for batch in response_data for response in batch
+    ]
     resources = format_response(flattened_response_data, data_format)
     return resources
 
